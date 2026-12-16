@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>I'm sorry</title>
+<meta name="claude:search" content="An interactive love letter made of thousands of glowing yellow and pink particles that swirl and form a flower, a name, short words and a heart. The reader taps through a heartfelt note while the light reshapes itself, and can touch or tap the particles to scatter them. Dark night background with neon glow, like a fireworks or particle text animation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Nunito:wght@400;600;800&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#fff4ea;--soft:#f6c9dc;--pink:#ff5fa2;--gold:#ffc93c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% 38%,#3a0f3a 0%,#1a0822 45%,#08040f 100%);color:var(--ink);font:18px/1.55 Nunito,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;z-index:1;touch-action:none;cursor:crosshair}
+header{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:max(16px,env(safe-area-inset-top)) 20px 0;z-index:2;pointer-events:none}
+.to{font:700 30px/1 Caveat,cursive;color:var(--gold);text-shadow:0 0 18px rgba(255,201,60,.6)}
+.hint{font:600 14px Nunito;color:var(--soft);opacity:.8}
+</style>
+<canvas id="c" aria-label="Glowing yellow and pink lights forming shapes and words"></canvas>
+<header><span class="to">for Shantell</span><span class="hint" id="hint">touch the light</span></header>
+
+<style>
+#panel{position:fixed;left:0;right:0;bottom:0;z-index:2;display:flex;justify-content:center;padding:60px 18px max(22px,env(safe-area-inset-bottom));background:linear-gradient(rgba(8,4,15,0),rgba(8,4,15,.88) 45%);pointer-events:none}
+.inner{width:min(620px,100%);text-align:center;pointer-events:auto}
+#msg{min-height:4.8em;display:flex;align-items:center;justify-content:center;margin:0 0 18px;font-size:clamp(17px,2.5vw,20px)}
+#msg span{animation:rise .9s ease both}
+#msg.big span{font:700 clamp(46px,11vw,72px)/1 Caveat,cursive;background:linear-gradient(90deg,#ffc93c,#ff9cc2,#ff5fa2,#ffc93c);background-size:300% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:rise .9s ease both,shimmer 4s linear infinite;filter:drop-shadow(0 0 22px rgba(255,95,162,.75))}
+@keyframes rise{from{opacity:0;transform:translateY(14px);filter:blur(6px)}}
+@keyframes shimmer{to{background-position:300% center}}
+.row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{min-height:52px;padding:0 28px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:linear-gradient(135deg,#ff5fa2,#ff8a5c);color:#fff;font-weight:800;box-shadow:0 0 30px -4px rgba(255,95,162,.85);transition:transform .2s,box-shadow .2s}
+.btn:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 0 44px 0 rgba(255,95,162,.95)}
+.btn.alt{background:linear-gradient(135deg,#ffe17a,#ffb02e);color:#3d0f30;box-shadow:0 0 30px -4px rgba(255,201,60,.85)}
+.btn.alt:hover{box-shadow:0 0 44px 0 rgba(255,201,60,.95)}
+.dots{display:flex;gap:7px;justify-content:center;margin-top:18px}
+.dots b{width:7px;height:7px;border-radius:5px;background:#fff;opacity:.25;transition:.5s}
+.dots b.on{opacity:1;width:24px;background:var(--gold);box-shadow:0 0 12px var(--gold)}
+</style>
+<section id="panel">
+  <div class="inner" aria-live="polite">
+    <p id="msg"><span>I made you something, because some things are too big for a text.</span></p>
+    <div class="row" id="actions"></div>
+    <div class="dots" id="dots" aria-hidden="true"></div>
+  </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$("c"),ctx=cv.getContext("2d");
+const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const GOLD=[255,201,60],AMBER=[255,160,40],PINK=[255,95,162],ROSE=[255,156,194],CREAM=[255,236,190];
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+let W,H,N,P=[],t=0,mx=-1e4,my=-1e4,hover=false,step=0,current=null;
+
+function size(){
+  const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;
+  cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);
+}
+size();
+N=W*H>900000?2600:W*H>400000?2000:1500;
+for(let i=0;i<N;i++)P.push({x:rnd(0,W),y:rnd(0,H),vx:0,vy:0,tx:W/2,ty:H/2,r:255,g:200,b:150,c:CREAM,a:0,ta:1,s:rnd(.9,2.2),ph:rnd(0,6.28),amb:false});
+
+const geo=()=>({cx:W/2,cy:H*.36,S:Math.min(W*.4,H*.26)});
+
+function flower(cx,cy,R,n,inner,outer){
+  const out=[];
+  for(let i=0;i<n;i++){
+    const f=i/n,th=i*2.39996;let r=R*Math.sqrt(f);
+    r*=1+.2*Math.sin(8*th)*f;
+    const c=f<.12?AMBER:f<.32?mix(inner,GOLD,.3):mix(outer,ROSE,(f-.32)*.9);
+    out.push({x:cx+Math.cos(th)*r,y:cy+Math.sin(th)*r,c});
+  }
+  return out;
+}
+function heart(n){
+  const {cx,cy,S}=geo(),k=S/17,out=[];
+  for(let i=0;i<n;i++){
+    const a=rnd(0,6.283),m=Math.sqrt(Math.random());
+    const x=16*Math.sin(a)**3,y=-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a));
+    out.push({x:cx+x*k*m,y:cy+y*k*m+k*2,c:Math.random()<.18?GOLD:mix(PINK,ROSE,Math.random()*.6)});
+  }
+  return out;
+}
+function bouquet(){
+  const {cx,cy,S}=geo(),n=Math.floor(N/3);
+  return [...flower(cx-S*.85,cy+S*.15,S*.62,n,GOLD,GOLD),...flower(cx+S*.85,cy+S*.15,S*.62,n,PINK,PINK),...flower(cx,cy-S*.2,S*.75,N-2*n,GOLD,PINK)];
+}
+function words(str){
+  const {cx,cy}=geo();
+  const o=document.createElement("canvas");o.width=W;o.height=H;const x=o.getContext("2d");
+  x.font="400 200px Gloock, Georgia, serif";
+  const w=x.measureText(str).width;
+  const fs=Math.min(200*W*.86/w,H*.2);
+  x.font=`400 ${fs}px Gloock, Georgia, serif`;x.textAlign="center";x.textBaseline="middle";x.fillStyle="#fff";
+  x.fillText(str,cx,cy);
+  const d=x.getImageData(0,0,W,H).data,pts=[],st=W*H>900000?3:2;
+  const half=x.measureText(str).width/2;
+  for(let yy=0;yy<H;yy+=st)for(let xx=0;xx<W;xx+=st)if(d[(yy*W+xx)*4+3]>128){
+    const f=Math.max(0,Math.min(1,(xx-(cx-half))/(half*2)));
+    pts.push({x:xx,y:yy,c:mix(GOLD,PINK,f)});
+  }
+  for(let i=pts.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[pts[i],pts[j]]=[pts[j],pts[i]]}
+  return pts.slice(0,Math.floor(N*.88));
+}
+function assign(pts){
+  P.forEach((p,i)=>{
+    const q=pts[i];
+    if(q){p.tx=q.x;p.ty=q.y;p.c=q.c;p.ta=1;p.amb=false}
+    else{p.tx=rnd(0,W);p.ty=rnd(0,H*.8);p.c=Math.random()<.5?GOLD:ROSE;p.ta=.35;p.amb=true}
+  });
+}
+function shock(x,y,power){
+  P.forEach(p=>{const dx=p.x-x,dy=p.y-y,d=Math.hypot(dx,dy)||1;if(d<320){const f=(1-d/320)*power;p.vx+=dx/d*f;p.vy+=dy/d*f}});
+}
+
+const steps=[
+  {shape:()=>flower(geo().cx,geo().cy,geo().S*1.15,N,GOLD,PINK),m:"I made you something, because some things are too big for a text.",b:"Open it"},
+  {shape:()=>words("Shantell"),m:"I know today hurt. Seeing them again brought it all back, and I'm so sorry you had to feel that pain again.",b:"Keep going"},
+  {shape:()=>words("I'm sorry"),m:"I'm the one who caused that hurt in the first place. I don't get to forget that, and I won't.",b:"Keep going"},
+  {shape:()=>words("If I could"),m:"I would take every bit of that pain away from you. I know I can't, not with words and not with anything I make.",b:"But…"},
+  {shape:()=>words("I'm here"),m:"To listen, to sit with you, or to give you space. However you need me, I'm here.",b:"One more thing"},
+  {shape:()=>heart(N),m:"I still love you.",big:1,b:"…"},
+  {shape:bouquet,m:"Do you want to talk tonight, or would you rather just know I'm here?",ask:1}
+];
+
+function say(m,big){
+  const msg=$("msg");msg.className=big?"big":"";msg.innerHTML="";
+  const sp=document.createElement("span");sp.textContent=m;msg.appendChild(sp);
+}
+function btn(label,cls,fn){const b=document.createElement("button");b.className="btn"+(cls?" "+cls:"");b.textContent=label;b.onclick=fn;return b}
+function show(shapeFn){current=shapeFn;assign(shapeFn());if(!RM)shock(W/2,H*.36,14)}
+
+async function go(i){
+  step=i;const s=steps[i];
+  try{await document.fonts.load("400 100px Gloock")}catch(e){}
+  show(s.shape);say(s.m,s.big);
+  const a=$("actions");a.innerHTML="";
+  if(s.ask){
+    a.append(
+      btn("Let's talk","",()=>end(()=>heart(N),"Okay. I'm here, Shantell. Say as much or as little as you want. I'm listening.")),
+      btn("Just know you're here","alt",()=>end(()=>words("I'm here"),"No pressure, no expectations. Just here, whenever you need me."))
+    );
+  }else a.append(btn(s.b,"",()=>go(i+1)));
+  $("dots").innerHTML=steps.map((_,k)=>`<b class="${k===i?"on":""}"></b>`).join("");
+}
+function end(shapeFn,m){
+  show(shapeFn);say(m);
+  const a=$("actions");a.innerHTML="";a.append(btn("See it again","alt",()=>go(0)));
+  $("dots").innerHTML="";
+}
+
+cv.addEventListener("pointermove",e=>{mx=e.clientX;my=e.clientY;hover=true});
+cv.addEventListener("pointerleave",()=>{hover=false;mx=my=-1e4});
+cv.addEventListener("pointerdown",e=>{mx=e.clientX;my=e.clientY;hover=true;shock(mx,my,26);$("hint").style.opacity=0});
+cv.addEventListener("pointerup",e=>{if(e.pointerType!=="mouse"){hover=false;mx=my=-1e4}});
+addEventListener("resize",()=>{size();if(current)assign(current())});
+
+function tick(){
+  t+=.016;
+  if(RM){ctx.clearRect(0,0,W,H)}
+  else{ctx.globalCompositeOperation="destination-out";ctx.fillStyle="rgba(0,0,0,.28)";ctx.fillRect(0,0,W,H)}
+  ctx.globalCompositeOperation="lighter";
+  const R=110,R2=R*R;
+  for(const p of P){
+    if(RM){p.x=p.tx;p.y=p.ty}
+    else{
+      const w=p.amb?18:.7;
+      let ax=(p.tx+Math.sin(t*1.4+p.ph)*w-p.x)*.014,ay=(p.ty+Math.cos(t*1.1+p.ph)*w-p.y)*.014;
+      if(hover){const dx=p.x-mx,dy=p.y-my,d2=dx*dx+dy*dy;if(d2<R2){const d=Math.sqrt(d2)||1,f=(1-d/R)*2.4;ax+=dx/d*f;ay+=dy/d*f}}
+      p.vx=(p.vx+ax)*.9;p.vy=(p.vy+ay)*.9;p.x+=p.vx;p.y+=p.vy;
+    }
+    p.r+=(p.c[0]-p.r)*.05;p.g+=(p.c[1]-p.g)*.05;p.b+=(p.c[2]-p.b)*.05;p.a+=(p.ta-p.a)*.04;
+    const tw=p.amb?.6+.4*Math.sin(t*3+p.ph):1;
+    ctx.fillStyle=`rgba(${p.r|0},${p.g|0},${p.b|0},${(p.a*tw).toFixed(2)})`;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.s,0,6.283);ctx.fill();
+  }
+  requestAnimationFrame(tick);
+}
+tick();
+setTimeout(()=>go(0),400);
+}
+</script>
+</body>
+</html>
